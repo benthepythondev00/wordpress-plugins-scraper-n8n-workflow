@@ -1,0 +1,321 @@
+{
+  "name": "Watch WordPress plugins by search term with Slack and Google Sheets",
+  "active": false,
+  "versionId": "wordpress-plugins-watch-v1",
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -360
+      ],
+      "parameters": {
+        "width": 540,
+        "height": 420,
+        "content": "## Daily WordPress plugin watch\n\nRuns the [WordPress Plugins Scraper - Plugin Metadata](https://apify.com/benthepythondev/wordpress-plugins-scraper) Actor on a schedule, normalizes every plugin row, filters it locally and reports new plugins or version updates to Slack plus Google Sheets rows.\n\n**Who it is for:** WordPress agencies, plugin developers, hosting and security vendors, and market researchers tracking the WordPress.org plugin directory.\n\n**How it works:** set a search term such as `seo` or `backup`, attach an Apify token, run once to seed the snapshot, then activate the schedule. The snapshot lives in n8n workflow static data, so no database is needed.\n\n**Requirements:** an Apify API token and the Header Auth credential named `Authorization: Bearer YOUR_APIFY_TOKEN`. Replace the Slack webhook and Google Sheet placeholders before activating.\n\nCosts come from Apify pay-per-event pricing on the Actor page. On 17 December 2026 the Store page listed the Actor from $1.60 per 1,000 results, and the Free plan charged $0.00005 per run start plus $0.002 per saved plugin row; a 25-row run costs about $0.05. Keep `maxResults` small and pick a search term you actually watch."
+      }
+    },
+    {
+      "name": "Configure watch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -190,
+        -330
+      ],
+      "parameters": {
+        "width": 350,
+        "height": 280,
+        "content": "### 1. Configure watch\nEdit **Set watch settings**. `query` is the WordPress.org plugin search term, for example `seo`, `backup`, `woocommerce` or `security`. `maxResults` (1 to 500) caps each run; the WordPress.org API returns at most 100 rows per call, so values above 100 return up to 100 rows. `minInstalls`, `minRating`, `keywordFilter` and `excludeKeyword` filter rows locally after the Actor returns. `dedupeDays` keeps seen plugin keys in static data and reports version updates."
+      }
+    },
+    {
+      "name": "Authorize Apify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -350
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 200,
+        "content": "### 2. Authorize Apify\nCreate an **HTTP Request** credential of type **Header Auth** with header name `Authorization` and value `Bearer YOUR_APIFY_TOKEN`. Select it on **Run WordPress Plugins Scraper**. Never paste a token into the JSON export."
+      }
+    },
+    {
+      "name": "How dedupe works",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -380
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 260,
+        "content": "### 3. Detect new plugins and version updates\nThe Code node drops the Actor `no_results` marker, normalizes each plugin, applies the local filters and compares it with the snapshot keyed by `wp:<slug>`. The first run reports every plugin as new. Later runs report a plugin when its slug is unseen or its `version` changed; unchanged plugins are not reported. Nothing changed means no items, so Slack and Sheets are skipped."
+      }
+    },
+    {
+      "name": "Deliver the digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        540,
+        380
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 180,
+        "content": "### 4. Deliver the digest\nReplace the Slack webhook URL in **Set watch settings** and the Google Sheet ID on **Append to Google Sheets**. Both destinations receive the same new or updated plugins; disable either node if you only need one."
+      }
+    },
+    {
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -500,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set watch settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wppl00000001",
+              "name": "query",
+              "value": "seo",
+              "type": "string"
+            },
+            {
+              "id": "wppl00000002",
+              "name": "maxResults",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "wppl00000003",
+              "name": "minInstalls",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "wppl00000004",
+              "name": "minRating",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "wppl00000005",
+              "name": "keywordFilter",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "wppl00000006",
+              "name": "excludeKeyword",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "wppl00000007",
+              "name": "dedupeDays",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "wppl00000008",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR/WEBHOOK",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Run WordPress Plugins Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        60,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~wordpress-plugins-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ query: String($json.query || 'seo').trim() || 'seo', maxResults: Math.max(1, Math.min(500, Math.trunc(Number($json.maxResults) || 25))) }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "name": "Filter new plugins and build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const settings = $('Set watch settings').first().json;\nconst input = $input.all().map((item) => item.json);\nconst rows = [];\nfor (const entry of input) {\n  if (Array.isArray(entry)) {\n    for (const row of entry) rows.push(row);\n  } else if (entry && Array.isArray(entry.items)) {\n    for (const row of entry.items) rows.push(row);\n  } else if (entry && Array.isArray(entry.data)) {\n    for (const row of entry.data) rows.push(row);\n  } else if (entry && typeof entry === 'object') {\n    rows.push(entry);\n  }\n}\nconst clean = (value) => value === null || value === undefined ? '' : String(value).replace(/\\s+/g, ' ').trim();\nconst parseBoundedInt = (value, fallback, min, max) => {\n  const number = Number(value);\n  if (!Number.isFinite(number) || !Number.isInteger(number)) return fallback;\n  return Math.max(min, Math.min(max, number));\n};\nconst splitFilter = (value) => String(value || '').toLowerCase().split(',').map((part) => part.trim()).filter(Boolean);\nconst toInt = (value, min, max) => {\n  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;\n  const number = Number(value);\n  if (!Number.isFinite(number) || !Number.isInteger(number)) return null;\n  if (number < min || (max !== undefined && number > max)) return null;\n  return number;\n};\nconst starRating = (percent) => {\n  if (percent === null) return null;\n  return Math.round((percent / 20) * 100) / 100;\n};\nconst isUrl = (value) => /^https?:\\/\\//i.test(value);\nconst normalize = (raw) => {\n  if (!raw || typeof raw !== 'object' || raw.status === 'no_results') return null;\n  const slug = clean(raw.slug || raw.package_id).toLowerCase();\n  const name = clean(raw.name);\n  if (!slug || !name) return null;\n  const ratingPercent = toInt(raw.rating, 0, 100);\n  let homepage = clean(raw.homepage);\n  if (!isUrl(homepage)) homepage = '';\n  let authorProfile = clean(raw.author_profile);\n  if (!isUrl(authorProfile)) authorProfile = '';\n  return {\n    plugin_key: `wp:${slug}`,\n    slug,\n    name,\n    version: clean(raw.version),\n    author: clean(raw.author),\n    author_profile: authorProfile,\n    rating_percent: ratingPercent,\n    rating: starRating(ratingPercent),\n    num_ratings: toInt(raw.num_ratings, 0) || 0,\n    active_installs: toInt(raw.active_installs, 0) || 0,\n    downloads: toInt(raw.downloads, 0) || 0,\n    last_updated: clean(raw.last_updated),\n    homepage,\n    url: `https://wordpress.org/plugins/${slug}/`,\n    short_description: clean(raw.short_description),\n    source: 'wordpress-plugins-scraper',\n    search: clean(raw.search),\n  };\n};\nconst maxResults = parseBoundedInt(settings.maxResults, 25, 1, 500);\nconst minInstalls = parseBoundedInt(settings.minInstalls, 0, 0, 1000000000);\nconst minRating = parseBoundedInt(settings.minRating, 0, 0, 100);\nconst dedupeDays = parseBoundedInt(settings.dedupeDays, 30, 1, 3650);\nconst includeFilters = splitFilter(settings.keywordFilter);\nconst excludeFilters = splitFilter(settings.excludeKeyword);\nconst matchesFilters = (row) => {\n  if (row.active_installs < minInstalls) return false;\n  if (minRating > 0 && (row.rating_percent === null || row.rating_percent < minRating)) return false;\n  const haystack = `${row.name} ${row.author} ${row.short_description}`.toLowerCase();\n  if (includeFilters.length && !includeFilters.some((token) => haystack.includes(token))) return false;\n  if (excludeFilters.length && excludeFilters.some((token) => haystack.includes(token))) return false;\n  return true;\n};\nconst rawValid = rows.filter((row) => row && typeof row === 'object' && row.status !== 'no_results');\nconst candidates = [];\nconst seenKeys = new Set();\nfor (const raw of rawValid) {\n  const row = normalize(raw);\n  if (!row || seenKeys.has(row.plugin_key)) continue;\n  if (!matchesFilters(row)) continue;\n  seenKeys.add(row.plugin_key);\n  candidates.push(row);\n}\nif (!candidates.length) return [];\nconst staticData = $getWorkflowStaticData('global');\nconst previous = staticData.wordpressPluginsSeen && typeof staticData.wordpressPluginsSeen === 'object' && !Array.isArray(staticData.wordpressPluginsSeen) ? staticData.wordpressPluginsSeen : {};\nconst stamp = Date.now();\nconst cutoff = stamp - dedupeDays * 24 * 60 * 60 * 1000;\nconst nextState = {};\nfor (const [key, entry] of Object.entries(previous)) {\n  const seenAt = entry && Number(entry.seen_at);\n  if (Number.isFinite(seenAt) && seenAt >= cutoff) nextState[key] = entry;\n}\nconst changes = [];\nfor (const row of candidates) {\n  const key = row.plugin_key;\n  const prior = nextState[key];\n  if (!prior || typeof prior !== 'object') {\n    nextState[key] = { seen_at: stamp, version: row.version, name: row.name };\n    changes.push({ ...row, change_type: 'new', previous_version: '' });\n    continue;\n  }\n  const oldVersion = clean(prior.version);\n  if (oldVersion === row.version) {\n    prior.seen_at = stamp;\n    continue;\n  }\n  nextState[key] = { ...prior, seen_at: stamp, version: row.version, name: row.name, changed_at: stamp };\n  changes.push({ ...row, change_type: 'updated', previous_version: oldVersion });\n}\nstaticData.wordpressPluginsSeen = nextState;\nif (!changes.length) return [];\nchanges.sort((a, b) => (b.downloads - a.downloads)\n  || (b.active_installs - a.active_installs)\n  || a.name.toLowerCase().localeCompare(b.name.toLowerCase())\n  || a.slug.localeCompare(b.slug));\nconst newCount = changes.filter((row) => row.change_type === 'new').length;\nconst updatedCount = changes.filter((row) => row.change_type === 'updated').length;\nconst parts = [];\nif (newCount) parts.push(`${newCount} new`);\nif (updatedCount) parts.push(`${updatedCount} updated`);\nconst subject = `WordPress plugins update: ${parts.join(', ')}`;\nconst lines = changes.map((row, index) => {\n  const status = row.change_type === 'updated' ? `updated: version ${row.previous_version || '(none)'} -> ${row.version || '(none)'}` : 'new';\n  const meta = [\n    row.rating !== null ? `${row.rating}/5 (${row.rating_percent}/100, ${row.num_ratings} ratings)` : '',\n    `${row.active_installs.toLocaleString('en-US')} active installs`,\n    `${row.downloads.toLocaleString('en-US')} downloads`,\n    row.version ? `v${row.version}` : '',\n    row.last_updated,\n    status,\n  ].filter(Boolean);\n  return `${index + 1}. ${row.name}\\n   ${meta.join(' | ')}\\n   ${row.url}`;\n});\nconst digest = `${subject}\\n\\n${lines.join('\\n\\n')}\\n\\nPowered by https://apify.com/benthepythondev/wordpress-plugins-scraper`;\nreturn [{ json: { count: changes.length, new_count: newCount, updated_count: updatedCount, subject, digest, slackWebhookUrl: settings.slackWebhookUrl, changes } }];"
+      }
+    },
+    {
+      "name": "Send Slack digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.subject + '\\n\\n' + $json.digest) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "name": "Split plugin rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        120
+      ],
+      "parameters": {
+        "fieldToSplitOut": "changes",
+        "options": {}
+      }
+    },
+    {
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        940,
+        120
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "WordPress Plugins"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Daily schedule": {
+      "main": [
+        [
+          {
+            "node": "Set watch settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set watch settings": {
+      "main": [
+        [
+          {
+            "node": "Run WordPress Plugins Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run WordPress Plugins Scraper": {
+      "main": [
+        [
+          {
+            "node": "Filter new plugins and build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter new plugins and build digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split plugin rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split plugin rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

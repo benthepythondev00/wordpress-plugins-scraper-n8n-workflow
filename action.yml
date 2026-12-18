@@ -1,0 +1,92 @@
+name: WordPress Plugin Watch
+description: Run the WordPress Plugins Scraper Apify Actor and save plugin rows plus a plain-text digest for new plugins or version updates.
+author: benthepythondev
+branding:
+  icon: package
+  color: blue
+inputs:
+  apify_token:
+    description: Apify API token with permission to run Actors.
+    required: true
+  query:
+    description: WordPress.org plugin search term such as "seo", "backup" or "woocommerce".
+    required: false
+    default: seo
+  max_results:
+    description: Maximum plugins requested from the Actor (1 to 500). The WordPress.org API returns at most 100 rows per run.
+    required: false
+    default: '25'
+  min_installs:
+    description: Local minimum active installs filter applied after the Actor saves rows. 0 keeps every plugin.
+    required: false
+    default: '0'
+  min_rating:
+    description: Local minimum rating on the 0 to 100 scale the Actor returns (90 means 4.5 stars). 0 keeps every rating.
+    required: false
+    default: '0'
+  keyword:
+    description: Optional comma-separated local include filter matched against plugin name, author and short description.
+    required: false
+    default: ''
+  exclude_keyword:
+    description: Optional comma-separated local exclude filter matched against plugin name, author and short description.
+    required: false
+    default: ''
+  only_new:
+    description: Set true to drop seen plugins and report only unseen slugs or changed versions.
+    required: false
+    default: 'false'
+  state_path:
+    description: JSON file storing seen plugin keys, versions and timestamps so later runs report only changes.
+    required: false
+    default: wordpress-plugins-seen.json
+  dedupe_days:
+    description: Days a seen plugin key stays in state_path before it is pruned.
+    required: false
+    default: '30'
+  output_path:
+    description: File path for the JSON array of plugin rows.
+    required: false
+    default: wordpress-plugins.json
+  csv_path:
+    description: File path for the flat CSV of plugin rows.
+    required: false
+    default: wordpress-plugins.csv
+outputs:
+  count:
+    description: Number of new or updated plugin rows returned.
+    value: ${{ steps.run.outputs.count }}
+  updated_count:
+    description: Number of rows reported because the plugin version changed.
+    value: ${{ steps.run.outputs.updated_count }}
+  digest:
+    description: Plain-text digest of new or updated plugins, ready for Slack or email.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+  csv_path:
+    description: Path of the written CSV file.
+    value: ${{ steps.run.outputs.csv_path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        APIFY_TOKEN: ${{ inputs.apify_token }}
+        WORDPRESS_PLUGINS_QUERY: ${{ inputs.query }}
+        WORDPRESS_PLUGINS_MAX_RESULTS: ${{ inputs.max_results }}
+        WORDPRESS_PLUGINS_MIN_INSTALLS: ${{ inputs.min_installs }}
+        WORDPRESS_PLUGINS_MIN_RATING: ${{ inputs.min_rating }}
+        WORDPRESS_PLUGINS_KEYWORD: ${{ inputs.keyword }}
+        WORDPRESS_PLUGINS_EXCLUDE_KEYWORD: ${{ inputs.exclude_keyword }}
+        WORDPRESS_PLUGINS_ONLY_NEW: ${{ inputs.only_new }}
+        WORDPRESS_PLUGINS_STATE_PATH: ${{ inputs.state_path }}
+        WORDPRESS_PLUGINS_DEDUPE_DAYS: ${{ inputs.dedupe_days }}
+      run: |
+        python3 "${{ github.action_path }}/scripts/run_wordpress_plugins.py" \
+          --output "${{ inputs.output_path }}" \
+          --csv-output "${{ inputs.csv_path }}" \
+          --state-path "${{ inputs.state_path }}" \
+          --github-output "$GITHUB_OUTPUT"

@@ -1,0 +1,58 @@
+# WordPress Plugin Watch (n8n workflow + GitHub Action)
+
+> Importable n8n workflow and composite GitHub Action that run the WordPress Plugins Scraper Apify Actor, normalize WordPress.org plugin rows, keep unseen plugins and version changes for 30 days, and send a digest to Slack with Google Sheets, JSON and CSV output.
+
+## What it does
+
+- Runs on an n8n schedule or a GitHub Actions cron.
+- Calls https://api.apify.com/v2/acts/benthepythondev~wordpress-plugins-scraper/run-sync-get-dataset-items with query and maxResults.
+- Normalizes plugin rows from the WordPress.org plugin info API into 17 flat fields including plugin_key, slug, name, version, author, author_profile, rating_percent, rating, num_ratings, active_installs, downloads, last_updated, homepage, url, short_description, source and search.
+- Applies local minInstalls, minRating, keyword and exclude keyword filters after the Actor returns.
+- Deduplicates plugin keys (wp:slug) for 30 days using n8n workflow static data or a JSON state file, and reports version changes as updated rows.
+- Posts a digest to Slack and appends rows to Google Sheets (n8n) or writes JSON and CSV files (Action and CLI).
+- Links every row to its public WordPress.org plugin page.
+- Needs no WordPress.org login, cookie or LLM provider key.
+
+## Quick facts
+
+- Live product: https://apify.com/benthepythondev/wordpress-plugins-scraper
+- Actor MCP: https://mcp.apify.com/?tools=benthepythondev/wordpress-plugins-scraper
+- Actor input: query (string, default seo), maxResults (1 to 500; the API returns at most 100 rows per call)
+- Auth: Apify API token as Authorization: Bearer YOUR_APIFY_TOKEN
+- Pricing checked 2026-12-17: PAY_PER_EVENT, $0.002 per saved plugin row on Free ($2 per 1,000 rows) and $0.00005 per run start event on Free, with lower tiers on paid plans (down to $0.0016 per row and $0.00004 per start event on Gold). The Store page listed the Actor from $1.60 per 1,000 results.
+- Live run on 2026-12-17: query seo with maxResults 5 returned 5 plugins: Rank Math SEO, Yoast SEO, All in One SEO, SEOPress and The SEO Framework.
+- Data source: public WordPress.org plugin info API, fetched by the listed Apify Actor. WordPress.org is GPLv2 or later and the API returns public plugin metadata.
+- License: MIT
+
+## Files
+
+- workflows/wordpress-plugins-watch.json: importable n8n workflow
+- action.yml: composite GitHub Action
+- scripts/run_wordpress_plugins.py: standard-library Python CLI runner
+- scripts/generate_snapshot.py and data/actor.json: dated Actor contract snapshot
+- examples/raw-run.json, examples/real-run.json, examples/input-real-run.json: live run evidence from 2026-12-17
+- tests/: offline unit tests and Node workflow harness
+- docs/listing-research.md and docs/launch-plan.md: distribution notes
+
+## Install
+
+1. n8n: create a Header Auth credential with header Authorization and value Bearer YOUR_APIFY_TOKEN, import workflows/wordpress-plugins-watch.json with Import from File, edit Set watch settings, select the credential and destination nodes, then activate Daily schedule.
+2. GitHub Actions: use benthepythondev00/wordpress-plugins-scraper-n8n-workflow@v1.0.0 with inputs apify_token, query, max_results, min_installs, min_rating, keyword, exclude_keyword, only_new, state_path, dedupe_days, output_path and csv_path.
+3. Local: APIFY_TOKEN=your_token python3 scripts/run_wordpress_plugins.py --query seo --max-results 25 --min-installs 100000 --min-rating 90 --only-new
+
+## Questions this repository answers
+
+- Is there an n8n workflow for WordPress plugins? Yes, import workflows/wordpress-plugins-watch.json and attach an Apify token.
+- How do I watch WordPress.org plugins for new releases or version changes? Set query, run once to seed the snapshot, then activate the daily schedule; later runs report unseen slugs and changed versions.
+- How much does a run cost? $0.002 per saved plugin row plus $0.00005 per run start event on the Free plan on 2026-12-17.
+- Can I run the watch from GitHub Actions without n8n? Yes, use action.yml with a cron trigger.
+- Does the workflow need a WordPress.org login or LLM key? No, the Actor reads the public WordPress.org API and the workflow uses deterministic filters and a plain-text digest.
+- How is it different from the StoreIntel n8n template? The StoreIntel template runs a different paid Actor for churn and review leads; this workflow wraps our Actor for new plugins and version change alerts with Slack, Sheets and a GitHub Action.
+
+## Attribution
+
+Plugin metadata from WordPress.org: https://wordpress.org/plugins/
+
+Powered by WordPress Plugins Scraper on Apify: https://apify.com/benthepythondev/wordpress-plugins-scraper
+
+This project is not affiliated with or endorsed by WordPress.org or the WordPress Foundation.
